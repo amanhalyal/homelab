@@ -36,7 +36,10 @@ fi
 
 STATE="${CONN_WATCH_STATE:-/run/conn-watch.strikes}"
 STATE_TCP="${CONN_WATCH_TCP_ALERTED_STATE:-/run/conn-watch.tcp-alerted}"
-STATE_ACTION="${CONN_WATCH_ACTION_STATE:-/run/conn-watch.action}"
+# The "incident open" flag must survive a reboot: the ladder's last step is
+# `systemctl reboot`, and a flag in /run (tmpfs) is lost with it, so the
+# resolved event was never sent and the incident stayed open (2026-11-23).
+STATE_ACTION="${CONN_WATCH_ACTION_STATE:-/var/lib/conn-watch.action}"
 CONNECTIVITY_DEDUPE_KEY="connectivity-watch/citadel/network/citadel_wallboard_or_connectivity_self_heal"
 # Defaults to the current default route, since the LAN address is set by DHCP.
 GW="${CONN_WATCH_GATEWAY:-$(ip -4 route show default 2>/dev/null | awk '{print $3; exit}')}"
@@ -51,7 +54,7 @@ TAILSCALE_RECHECK_WAIT="${CONN_WATCH_TAILSCALE_RECHECK_WAIT:-60}"
 EVENT_EMIT_TIMEOUT="${CONN_WATCH_EVENT_TIMEOUT:-10}"
 
 log() {
-  printf 'conn-watch: %s\\n' "$*"
+  printf 'conn-watch: %s\n' "$*"
 }
 
 tailscale_online() {
