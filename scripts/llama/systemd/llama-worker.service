@@ -1,0 +1,21 @@
+[Unit]
+Description=cerberus: Nemotron 3.5 Bolt E4B local model (digest enrichment and classifier self-test)
+After=network.target
+StartLimitIntervalSec=300
+StartLimitBurst=3
+
+[Service]
+Type=simple
+ExecStartPre=-/usr/bin/docker rm -f cerberus
+ExecStart=/usr/bin/docker run --rm --name cerberus --gpus all \
+  -p 127.0.0.1:8081:8081 -p 172.17.0.1:8081:8081 -v %h/data/models:/models \
+  -v cerberus-cuda-cache:/root/.nv/ComputeCache \
+  --health-cmd "curl -fsS http://localhost:8081/health || exit 1" --health-interval 30s --health-retries 3 --health-timeout 5s \
+  ghcr.io/ggml-org/llama.cpp@sha256:8c219fe0367f7e794e3c69da50c5992d474077d60794a218b9e9a3b0c5aed688 \
+  -m /models/Nemotron-3.5-Bolt-E4B-Q4_K_M.gguf -c 32768 -np 1 -b 512 -ub 128 --jinja --reasoning off --reasoning-budget 0 -t 4 -ngl 999 --flash-attn on --cache-type-k q8_0 --cache-type-v q8_0 --host 0.0.0.0 --port 8081 --alias cerberus --temp 0 --seed 42
+ExecStop=/usr/bin/docker stop -t 10 cerberus
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target

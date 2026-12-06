@@ -1,0 +1,6 @@
+[Unit]
+Description=tdarr-window-cycle: stop the on-demand Cerberus worker at 01:00 IST while Tdarr runs
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 /opt/homelab/scripts/llama/tdarr-window-cycle.py
