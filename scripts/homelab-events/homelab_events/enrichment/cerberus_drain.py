@@ -6,9 +6,15 @@ in the ledger, so nothing here can delay, suppress or decide a critical page.
 It fails open: if the model cannot start or answer, events stay pending (and
 expire after a day) and the digest simply has no brief for them.
 
-The model is on-demand to keep the small GPU free. This runner starts it only
-when there is eligible work, drains a bounded batch, and stops it again if it
-was the one that started it.
+The model is on-demand to keep the small GPU free. llama-swap serves it: a
+request loads it (about 70 seconds cold) and llama-swap unloads it after two
+idle minutes. This runner sends one warm-up request only when there is
+eligible work, then drains a bounded batch. It never unloads anything itself,
+because llama-swap's unload is all-or-nothing and other models share it.
+
+Until 2026-12-06 this started and stopped llama-worker.service, which
+conflicts with llama-swap.service, so the timer was switched off on
+2026-11-17 and enrichment silently stopped.
 """
 
 from __future__ import annotations
@@ -16,19 +22,20 @@ from __future__ import annotations
 import argparse
 import json
 import os
-import subprocess
 import time
 import urllib.error
 import urllib.request
 from pathlib import Path
 from typing import Any, Callable
 
-from homelab_events.enrichment.cerberus_enrichment import CerberusClient, DEFAULT_ENDPOINT, drain_once
+from homelab_events.enrichment.cerberus_enrichment import (
+    CerberusClient, DEFAULT_ENDPOINT, DEFAULT_MODEL, drain_once,
+)
 from homelab_events.store.ledger import Ledger
 from homelab_events.common import atomic_write_text
 
-SERVICE = "llama-worker.service"
-HEALTH_URL = "http://127.0.0.1:8081/health"
+SWAP_URL = "http://127.0.0.1:8082"
+WARM_TIMEOUT = 180.0  # a cold load takes about 70 s; leave room for a busy GPU
 STATE_FILE = Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "cerberus-drain.json"
 
 
@@ -60,30 +67,40 @@ def eligible_count(ledger: Ledger, *, now: float, max_attempts: int) -> int:
     return int(row[0])
 
 
-def model_healthy(url: str = HEALTH_URL, timeout: float = 3.0) -> bool:
+def model_healthy(url: str = SWAP_URL, model: str = DEFAULT_MODEL, timeout: float = 3.0) -> bool:
+    """True when llama-swap reports the model loaded and ready."""
     try:
-        with urllib.request.urlopen(url, timeout=timeout) as response:
+        with urllib.request.urlopen(url + "/running", timeout=timeout) as response:
+            running = json.load(response).get("running", [])
+    except (OSError, urllib.error.URLError, ValueError, AttributeError):
+        return False
+    return any(item.get("model") == model and item.get("state") == "ready" for item in running)
+
+
+def warm_model(url: str = SWAP_URL, model: str = DEFAULT_MODEL, timeout: float = WARM_TIMEOUT) -> bool:
+    """Load the model through llama-swap with a one-token request."""
+    body = json.dumps({"model": model, "messages": [{"role": "user", "content": "ok"}], "max_tokens": 1})
+    request = urllib.request.Request(
+        url + "/v1/chat/completions", data=body.encode(), method="POST",
+        headers={"Content-Type": "application/json"},
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=timeout) as response:
             return 200 <= int(response.status) < 300
     except (OSError, urllib.error.URLError, ValueError):
         return False
 
 
-def systemctl(action: str) -> bool:
-    try:
-        result = subprocess.run(
-            ["systemctl", "--user", action, SERVICE],
-            capture_output=True, text=True, timeout=60,
-        )
-    except (OSError, subprocess.SubprocessError):
-        return False
-    return result.returncode == 0
+def leave_loaded() -> bool:
+    """llama-swap's idle TTL unloads the model; nothing to stop here."""
+    return True
 
 
 def start_model(
     *,
     wait_seconds: float,
     healthy: Callable[[], bool] = model_healthy,
-    start: Callable[[], bool] = lambda: systemctl("start"),
+    start: Callable[[], bool] = warm_model,
     sleep: Callable[[float], None] = time.sleep,
     monotonic: Callable[[], float] = time.monotonic,
 ) -> bool:
@@ -126,8 +143,8 @@ def run(
     start_wait: float = 90.0,
     start_backoff: float = 3600.0,
     healthy: Callable[[], bool] = model_healthy,
-    start: Callable[[], bool] = lambda: systemctl("start"),
-    stop: Callable[[], bool] = lambda: systemctl("stop"),
+    start: Callable[[], bool] = warm_model,
+    stop: Callable[[], bool] = leave_loaded,
     monotonic: Callable[[], float] = time.monotonic,
     clock: Callable[[], float] = time.time,
 ) -> dict[str, Any]:
@@ -153,7 +170,7 @@ def run(
         if not start_model(wait_seconds=start_wait, healthy=healthy, start=start):
             write_state(state_path, {**state, "last_start_failure": now})
             summary["model"] = "start_failed"
-            stop()  # do not leave a half-started container holding GPU memory
+            stop()
             return summary
         started_here = True
         summary["model"] = "started"

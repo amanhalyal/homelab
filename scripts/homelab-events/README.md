@@ -51,11 +51,11 @@ Every oneshot service links one shared sandbox file, `systemd/common/sandbox.con
 ## Placeholders
 
 - The receiver's allowed remote hosts are listed in `homelab_events/producers/producer_emit.py`. `100.64.0.1` stands for Legion's Tailscale address and `events.example.duckdns.org` for the TLS name in front of the receiver, so edit them for a deployment.
-- Units run as `homelab` from `/opt/homelab`. `systemd/user/cerberus-drain.*` are **user** units, because they start and stop the model through the user service manager.
+- Units run as `homelab` from `/opt/homelab`. `systemd/user/cerberus-drain.*` are **user** units, because they run beside llama-swap, which serves the model as a user service.
 - `systemd/citadel/` is installed on Citadel with the package and `lib/` under `/usr/local/lib/homelab-events`.
 
 ## Cerberus enrichment
 
-`cerberus-drain.timer` runs every 30 minutes and drains queued digest events through the local model, starting it on demand and stopping it afterward. See [event pipeline](../../docs/runbooks/event-pipeline.md#cerberus-enrichment) and [0016](../../docs/decisions/0016-alert-triage-classifier.md).
+`cerberus-drain.timer` runs every 30 minutes and drains queued digest events through the local model, which llama-swap loads on demand and unloads when idle. See [event pipeline](../../docs/runbooks/event-pipeline.md#cerberus-enrichment), [0016](../../docs/decisions/0016-alert-triage-classifier.md) and [0023](../../docs/decisions/0023-cerberus-via-llama-swap.md).
 
 Test suites are not published.

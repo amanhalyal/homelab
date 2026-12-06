@@ -18,12 +18,35 @@ from typing import Any, Callable, Mapping
 from homelab_events.store.ledger import Ledger
 from homelab_events.common import compact_json
 
-DEFAULT_ENDPOINT = "http://127.0.0.1:8081/v1/chat/completions"
-DEFAULT_MODEL = "cerberus"
+# Served by llama-swap, which loads the model on the first request and unloads
+# it after two idle minutes. The model is Nemotron 3.5 Bolt E4B.
+DEFAULT_ENDPOINT = "http://127.0.0.1:8082/v1/chat/completions"
+DEFAULT_MODEL = "bolt"
 DEFAULT_TIMEOUT = 30.0
 MAX_RESPONSE_BYTES = 64 * 1024
 MAX_FIELD_LENGTH = 280
 BRIEF_FIELDS = ("what", "since", "check")
+
+# The prompt scored by llama/evaluate-model.py (DIGEST_SYSTEM_PROMPT in
+# alert-filter/filter_alert.py); keep the two in step. Without the examples the
+# model echoed event fields into the wrong slots (2026-11 briefs).
+SYSTEM_PROMPT = (
+    "You are writing a terse incident brief for a sysadmin agent that will decide "
+    "whether to act on a homelab alert. Given the alert, reply with ONLY a JSON object: "
+    '{"what": "<what changed, one line>", "since": "<how long/since when, from the alert>", '
+    '"check": "<the single most useful thing to check first>"}. '
+    "No speculation beyond what the alert actually shows. Do not give destructive commands. "
+    "Examples: "
+    "Alert 'speedtest-tracker Up [Uptime-Kuma]' -> "
+    '{"what": "speedtest-tracker recovered", "since": "just now, recovery notice", '
+    '"check": "confirm no other monitors are flapping"}. '
+    "Alert 'Nextcloud Down [Uptime-Kuma]', body 'timeout of 48000ms exceeded' -> "
+    '{"what": "Nextcloud unreachable, health check timing out", "since": "since this alert fired", '
+    '"check": "docker logs nextcloud-app for errors"}. '
+    "Alert '[FIRING] BatteryDraining', body 'Citadel battery draining while on AC' -> "
+    '{"what": "Citadel battery draining despite being on AC", "since": "since this alert fired", '
+    '"check": "check the AC adapter/charging port connection on Citadel"}.'
+)
 
 
 class CerberusUnavailable(RuntimeError):
@@ -83,15 +106,14 @@ class CerberusClient:
         payload = {
             "model": self.model,
             "messages": [
+                {"role": "system", "content": SYSTEM_PROMPT},
                 {
-                    "role": "system",
+                    "role": "user",
                     "content": (
-                        "You are a terse homelab alert triage assistant. Return only "
-                        "JSON with exactly what, since, and check string fields. Do not "
-                        "speculate beyond the alert. Do not give destructive commands."
-                    ),
+                        "Alert title: {service} {event} ({status}, {severity}) on {host}, "
+                        "resource {resource}\nAlert body: {message}"
+                    ).format(**context),
                 },
-                {"role": "user", "content": json.dumps(context, sort_keys=True)},
             ],
             "temperature": 0.0,
             "max_tokens": 160,

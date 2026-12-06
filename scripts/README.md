@@ -13,7 +13,7 @@ Automation that runs on Legion. Everything here records its result in the event 
 | [`gpu-watch/`](gpu-watch/) | Records an event on GPU temperature or VRAM pressure | Every 5 minutes |
 | [`kuma-exporter/`](kuma-exporter/) | Pushes Uptime Kuma monitor status to Pushgateway for the wallboard | Every 2 minutes, from root's crontab |
 | [`daily-digest/`](daily-digest/) | The morning digest: open incidents, triage notes from the local model, Arcadia and SnapRAID state, backup layers, drive health and the last day's transcodes | 09:00 IST, user cron |
-| [`llama/`](llama/) | Cerberus, the on-demand local model: its container unit, the nightly Tdarr window that keeps it off the GPU, the weekly self-test and the evaluation harness | systemd user units and Sunday 06:00 cron |
+| [`llama/`](llama/) | Cerberus, the on-demand local model: the weekly self-test, the evaluation harness, and the older container unit and nightly Tdarr window, which are still installed but no longer serve it ([0023](../docs/decisions/0023-cerberus-via-llama-swap.md)) | systemd user units and Sunday 06:00 cron |
 | [`alert-filter/`](alert-filter/) | The rule tiers and model prompt behind the Cerberus self-test and evaluation | Called by `llama/` |
 | [`citadel-recovery-watch/`](citadel-recovery-watch/) | Records one event when Citadel comes back from an outage of 10 minutes or more | Every 5 minutes, from root's crontab |
 
@@ -23,7 +23,7 @@ The full schedule, with the reasons for the ordering, is in the [daily schedule]
 
 - Disk identity is in two places: `DISKS` in `storage/snapraid_job.py` and `BRANCHES` in `storage/arcadia_verify_mounts.py`. Replace `<atlas-uuid>`, `<aegir-uuid>`, `<argus-uuid>` and the three serials with real values. The scripts refuse to run until the UUID and the physical serial of every disk match.
 - The checkout is assumed to be at `/opt/homelab`.
-- The units in `llama/systemd/` are systemd user units. `llama-worker.service` reads models from `~/data/models`. `citadel-recovery.sh` pings `CITADEL_ADDR`, which should be Citadel's LAN address.
+- The units in `llama/systemd/` are systemd user units. `llama-worker.service` reads models from `~/data/models`. Cerberus itself is now served by llama-swap on `127.0.0.1:8082` as `bolt`; its config is not published because it also serves unrelated models. `citadel-recovery.sh` pings `CITADEL_ADDR`, which should be Citadel's LAN address.
 - Programs under `storage/` are installed to `/usr/local/libexec/snapraid/`, which is where the units in `hosts/legion/systemd/` expect them. The one-off completion tool reads its approval file from `SNAPRAID_APPROVAL_FILE`.
 
 ## Design notes

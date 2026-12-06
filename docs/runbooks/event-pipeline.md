@@ -88,8 +88,8 @@ Every digest-routed `firing`, `failure` or `resolved` event is queued in `cerber
 
 1. It expires queue entries older than 36 hours.
 2. If nothing is eligible it exits without touching the GPU.
-3. Otherwise it starts the model service on demand, waits for its health endpoint, enriches up to 20 events one call at a time, and stops the model again if this run started it.
-4. If the model cannot start it backs off for an hour. After three consecutive bad answers it stops and leaves the rest pending.
+3. Otherwise it makes sure llama-swap has the model loaded, with one warm-up request that waits up to 180 seconds, then enriches up to 20 events one call at a time. llama-swap unloads the model after two idle minutes; the drain never unloads it ([0023](../decisions/0023-cerberus-via-llama-swap.md)).
+4. If the model cannot load it backs off for an hour. After three consecutive bad answers it stops and leaves the rest pending.
 
 The brief is three bounded fields, `what`, `since` and `check`. Enrichment never creates an outbox row and never runs before the policy decision, so it cannot delay, suppress or decide a page. The daily digest adds an advisory "Triage notes" section from the briefs of non-resolved events in its window, grouped per resource. A failed enrichment only means a missing note.
 

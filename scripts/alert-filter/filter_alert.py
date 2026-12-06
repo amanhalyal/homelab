@@ -20,9 +20,12 @@ import sys
 import time
 import urllib.request
 
-LLAMA_URL = os.environ.get("LLAMA_URL", "http://127.0.0.1:8081/v1/chat/completions")   # Cerberus
-MODEL = "cerberus"
+# Cerberus is served on demand by llama-swap, which loads the model on the
+# first request (about 70 s cold) and unloads it after two idle minutes.
+LLAMA_URL = os.environ.get("LLAMA_URL", "http://127.0.0.1:8082/v1/chat/completions")
+MODEL = os.environ.get("LLAMA_MODEL", "bolt")
 TIMEOUT = 30
+WARM_TIMEOUT = 180
 SLOW_WARN_SECONDS = 5
 
 # Pre-digest brief prompt and schema. The live path now uses the ledger enrichment
@@ -245,13 +248,33 @@ SELF_TEST = [
 ]
 
 
+def warm_up():
+    """Load the model before the battery so a cold start is not a failure."""
+    payload = {"model": MODEL, "messages": [{"role": "user", "content": "ok"}], "max_tokens": 1}
+    req = urllib.request.Request(
+        LLAMA_URL, data=json.dumps(payload).encode(), method="POST",
+        headers={"Content-Type": "application/json"})
+    try:
+        with urllib.request.urlopen(req, timeout=WARM_TIMEOUT):
+            return True
+    except Exception as e:
+        print(f"  !! model unreachable at {LLAMA_URL}: {type(e).__name__}")
+        return False
+
+
 def self_test():
+    # An unreachable model must fail the battery. Its fallback ("investigate")
+    # equals the expected answer for the tier-2 cases, so without this check the
+    # test passed for weeks with nothing listening (2026-11/12).
     ok = bad = leaks = 0
+    model_up = warm_up()
     for title, body, want in SELF_TEST:
         _LAST_TIER2_RAW["content"] = None
         _LAST_TIER2_RAW["message"] = None
         a, r = classify(title, body)
         mark = "PASS" if a == want else "FAIL"
+        if r.startswith("tier2-unavailable") or not model_up:
+            mark = "FAIL"
         raw = _LAST_TIER2_RAW["content"]
         msg = _LAST_TIER2_RAW["message"] or {}
         if raw is not None and ("<think>" in raw or "reasoning_content" in msg):

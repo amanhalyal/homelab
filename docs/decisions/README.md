@@ -28,5 +28,6 @@ Records are numbered in the order they were made.
 | [0020](0020-backup-pipeline-incidents.md) | Backup pipeline incidents and hardening | Backup |
 | [0021](0021-minecraft-dual-stack-dns.md) | Give the game-server network IPv6 instead of pinning DNS | Network |
 | [0022](0022-citadel-unreachable-alert.md) | Citadel-unreachable alert and open incidents in the digest | Monitoring |
+| [0023](0023-cerberus-via-llama-swap.md) | Serve Cerberus through llama-swap, and make the self-test reach the model | Monitoring |
 
 Some records describe parts that were later replaced, such as the nightly Atlas to Aegir mirror, which SnapRAID parity superseded. They say so at the top and are kept because the reasoning still applies.
