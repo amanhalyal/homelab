@@ -31,6 +31,7 @@ if [ -z "$EVENT_HELPER" ]; then
   done
 fi
 if [ -n "$EVENT_HELPER" ]; then
+  # shellcheck source=/dev/null  # path is chosen at runtime
   . "$EVENT_HELPER"
 fi
 

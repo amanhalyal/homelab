@@ -19,7 +19,7 @@ emit() { command -v emit_internal_event >/dev/null 2>&1 && emit_internal_event "
 is_excluded() {
   case "$1" in
     server-data/minecraft|server-data/minecraft/*|server-data/prometheus/data|server-data/prometheus/data/*|server-data/victorialogs|server-data/victorialogs/*|\
-    */logs|*/logs/*|*/bazarr/cache|*/bazarr/cache/*|*/jellyfin/cache|*/jellyfin/cache/*|*/jellyfin/config/cache|*/jellyfin/config/cache/*|*/jellyseerr/cache|*/jellyseerr/cache/*|*/Cache|*/Cache/*|*/transcodes|*/transcodes/*|data-config/immich-database|data-config/immich-database/*|*/queries.active|*.partial|*/.partial|*/.partial/*) return 0;;
+    */logs|*/logs/*|*/bazarr/cache|*/bazarr/cache/*|*/jellyfin/cache|*/jellyfin/cache/*|*/jellyfin/config/cache|*/jellyfin/config/cache/*|*/jellyseerr/cache|*/jellyseerr/cache/*|*/Cache|*/Cache/*|*/transcodes|*/transcodes/*|data-config/immich-database|data-config/immich-database/*|*/queries.active|*.partial|*/.partial/*) return 0;;
   esac
   return 1
 }

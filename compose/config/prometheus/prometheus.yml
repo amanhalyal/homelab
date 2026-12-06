@@ -103,5 +103,3 @@ scrape_configs:
         labels:
           host: legion
           plane: shadow
-
-

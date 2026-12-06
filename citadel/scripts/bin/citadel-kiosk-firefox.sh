@@ -7,7 +7,6 @@ PROFILE=/home/kiosk/.mozilla/kiosk-profile
 URL=http://127.0.0.1:8080
 RUNTIME=/run/user/1000
 
-stopping=0
 child_pid=""
 
 stop_child() {
@@ -16,7 +15,7 @@ stop_child() {
     fi
 }
 
-trap 'stopping=1; stop_child' TERM INT
+trap stop_child TERM INT
 
 hypr_signature() {
     python3 -c 'import pathlib; print(next(p.name for p in pathlib.Path("/run/user/1000/hypr").iterdir() if p.is_dir()))'
