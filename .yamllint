@@ -1,0 +1,15 @@
+extends: default
+
+rules:
+  # Compose files carry long image digests and commands.
+  line-length: disable
+  # Neither Compose nor most configs here start with "---".
+  document-start: disable
+  # GitHub Actions uses a bare "on:" key.
+  truthy:
+    check-keys: false
+  comments:
+    min-spaces-from-content: 1
+  indentation:
+    spaces: consistent
+    indent-sequences: whatever
