@@ -22,7 +22,7 @@ While doing this a latent bug surfaced. The script set an `EXIT` trap for cleanu
 
 ## Decision 2: free the GPU for the nightly transcode (since retired)
 
-Update, 2026-11-03: the window-cycle timer is no longer installed, and Tdarr's own schedule now has every weekly slot enabled, so there is no overnight window. The sequenced swap in Decision 1 is unchanged. The rest of this section is kept for the investigation, which is the useful part.
+Update, 2026-12-06: the window-cycle timer is still installed and fires nightly, and Tdarr's schedule still enables only the 01:00 to 02:00 hour. An earlier note here said otherwise and was wrong. One part of the design below has changed. Cerberus is now on demand, so the script only stops it, and the enrichment drain starts it when a queued event needs a brief.
 
 Tdarr runs a nightly GPU-heavy job, and the LLMs should not compete with it for VRAM. Finding its schedule took two corrections:
 

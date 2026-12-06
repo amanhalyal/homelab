@@ -8,6 +8,7 @@ When backups, syncs and recurring jobs run. Verified against live cron, systemd 
 |---|---|---|---|
 | 00:00 | OS housekeeping (`dpkg-db-backup`, `sysstat-rotate`) | systemd timers | |
 | 00:20 | Vault copy to removable drive | root cron | Encrypted. Silent if the drive is not mounted |
+| 01:00 | Tdarr window | systemd user timer, `tdarr-window-cycle` | Stops the local model so the transcoder has the GPU for its 01:00 to 02:00 slot |
 | about 00:45 | `logrotate` | systemd timer | |
 | 02:00 | Immich database backup | Immich built-in | 14 kept. Does not take the shared maintenance lock |
 | 03:15 | SnapRAID sync | systemd timer | Up to 5 min random delay, deletion-gated. Refuses to start between 01:50 and 02:15 |
@@ -48,7 +49,7 @@ Not re-verified live on 2026-11-03. From its host notes: a connection watch and 
 
 ## Always on, not scheduled
 
-- The video transcoder (Tdarr) runs around the clock. All 168 weekly schedule slots are enabled, so there is no overnight window.
+- The video transcoder (Tdarr) runs continuously, but its node schedule only enables workers in the 01:00 to 02:00 hour. That schedule lives in Tdarr's own configuration, not in cron or a timer.
 - The photo service (Immich) runs continuously.
 
 ## Things to know
